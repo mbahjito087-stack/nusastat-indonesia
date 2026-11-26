@@ -28,8 +28,9 @@ if (existsSync(join(here, 'screenshots'))) {
 
 // The scorer's own caps (see the kit's RULES.txt): at most 4 screenshots,
 // each at most 256 KiB; app/ at most 993 files and directories and 16 MiB.
+const dossierPath = join(out, 'dossier.json');
 writeFileSync(
-  join(out, 'dossier.json'),
+  dossierPath,
   buildDossier(out, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
@@ -37,3 +38,4 @@ writeFileSync(
     app_max_bytes: 16777216,
   }),
 );
+console.log(`NusaStat dossier written to ${dossierPath}`);
