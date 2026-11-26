@@ -1,6 +1,6 @@
 // NusaStat dev server: serves app/ at http://localhost:8080 so the site
 // can be opened in a desktop browser and at a phone's size. Standard
-// library only. Usage: node serve.ts [--port 8080]
+// library only. Usage: node serve.ts [--port=8080]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';

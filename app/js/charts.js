@@ -18,6 +18,7 @@ function svgOpen(width, height, label) {
 // year (number) and y the value; `format` formats a y value for labels.
 export function lineChart(series, options) {
   const { width = 640, height = 260, format = (v) => String(v), color = '#b45309', yLabel = '' } = options || {};
+  if (series.length === 0) return `${svgOpen(width, height, yLabel)}</svg>`;
   const padL = 52;
   const padR = 16;
   const padT = 26;

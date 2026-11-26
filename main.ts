@@ -1,11 +1,12 @@
-// NusaStat hand-in (Node 22, standard library only): the site is this
-// directory's app/ folder — plain static files a browser opens at
-// app/index.html, with no build step and no network request. This program
-// copies app/ and screenshots/ beside this file to /output (or
-// $MAKEFUN_OUTPUT_DIR outside the grader) and writes /output/dossier.json,
-// the summary the judge reads, with the vendored make.fun library.
-// Leave vendor/makefun-frontend.ts as it is: the scorer requires the
-// dossier to be byte for byte what its own copy writes.
+// NusaStat hand-in for make.fun (Node 22, standard library only).
+// The site is the plain static folder app/ beside this file: a browser
+// opens app/index.html, with no build step and no network request.
+// This program copies app/ and screenshots/ to /output (or to
+// $MAKEFUN_OUTPUT_DIR outside the grader) and writes
+// /output/dossier.json, the summary the judge reads, using the vendored
+// make.fun library. Leave vendor/makefun-frontend.ts untouched: the
+// scorer requires the dossier to be byte for byte what its own copy
+// writes.
 //
 // Run it: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -17,7 +18,7 @@ import { buildDossier } from './vendor/makefun-frontend.ts';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// Start from a clean output directory so two runs write the same bytes.
+// Start from an empty output directory so two runs write the same bytes.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
