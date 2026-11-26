@@ -1,344 +1,360 @@
-// NusaStat views: one render function per page. Each page is plain HTML
-// built from data.js and charts.js; the router swaps it into <main>.
-// Every figure carries its source and year next to it.
+// NusaStat views: one function per page, each returning an HTML string.
+// Every figure comes from data.js (BPS / UN, as published). The provinces
+// page is interactive: search, island chips, sortable columns, row detail.
+
 import {
-  COUNTRY, HEADLINE, POPULATION_SERIES, AGE_STRUCTURE, DEMOGRAPHY,
-  ISLAND_GROUPS, GDP_GROWTH, GDP_PER_CAPITA, GDP_SECTORS, ECONOMY_NOTES,
-  INFLATION_SERIES, PRICES_NOTES, UNEMPLOYMENT_SERIES, LABOUR,
-  POVERTY_SERIES, POVERTY, HDI_SERIES, HDI_COMPONENTS, LIFE_EXPECTANCY,
-  PROVINCES, RELEASES, SOURCES, METHODS,
+  AGE_STRUCTURE,
+  COUNTRY,
+  DEMOGRAPHY,
+  ECONOMY_NOTES,
+  GDP_GROWTH,
+  GDP_PER_CAPITA,
+  GDP_SECTORS,
+  HDI_COMPONENTS,
+  HDI_SERIES,
+  HEADLINE,
+  INFLATION_SERIES,
+  ISLAND_GROUPS,
+  LABOUR,
+  LIFE_EXPECTANCY,
+  METHODS,
+  POPULATION_SERIES,
+  POVERTY,
+  POVERTY_SERIES,
+  PRICES_NOTES,
+  PROVINCES,
+  RELEASES,
+  SOURCES,
+  UNEMPLOYMENT_SERIES,
 } from './data.js';
-import { lineChart, barChart, donutChart, formatNumber } from './charts.js';
+import { columnChart, esc, fmtCompact, fmtInt, lineChart, shareBars } from './charts.js';
 
-const ISLAND_COLORS = {
-  Java: '#b45309',
-  Sumatra: '#1d4ed8',
-  Sulawesi: '#047857',
-  Kalimantan: '#7c3aed',
-  'Nusa Tenggara': '#be185d',
-  Papua: '#92400e',
-  Maluku: '#0e7490',
-};
+const pct1 = (v) => `${v.toFixed(1)}%`;
+const pct2 = (v) => `${v.toFixed(2)}%`;
 
-function sourceLine(text) {
-  return `<p class="source">Source: ${text}</p>`;
+function srcLine(text) {
+  return `<p class="src-note">Source: ${esc(text)}</p>`;
 }
 
-function kpiCard(item) {
-  return `<a class="kpi" href="${item.page}">
-    <span class="kpi-label">${item.label}</span>
-    <span class="kpi-value">${item.display}</span>
-    <span class="kpi-meta">${item.unit} · ${item.year}</span>
-    <span class="kpi-note">${item.note}</span>
-    <span class="kpi-source">${item.source}</span>
-  </a>`;
+function statCards() {
+  return `<div class="stat-grid">${HEADLINE.map(
+    (h) => `<a class="stat-card" href="${h.page}"><span class="label">${esc(h.label)}</span>`
+      + `<span class="value num">${esc(h.display)}</span>`
+      + `<span class="unit">${esc(h.unit)} · ${esc(String(h.year))}</span>`
+      + `<span class="note">${esc(h.note)}</span></a>`,
+  ).join('')}</div>`;
 }
 
-function pageHead(title, intro) {
-  return `<header class="page-head"><h1>${title}</h1><p class="lede">${intro}</p></header>`;
+function releaseList() {
+  return `<ul class="release-list">${RELEASES.map(
+    (r) => `<li><span class="date">${esc(r.date)}</span><a href="${r.page}">${esc(r.title)}</a> <span class="fine">— ${esc(r.publisher)}</span></li>`,
+  ).join('')}</ul>`;
 }
 
-function chartCard(title, chartHtml, source) {
-  return `<section class="card chart-card"><h2>${title}</h2>${chartHtml}${sourceLine(source)}</section>`;
-}
-
-function homePage() {
-  const kpis = HEADLINE.map(kpiCard).join('');
-  const popChart = lineChart(
-    POPULATION_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(1)}m`, color: '#1d4ed8', yLabel: 'Population of Indonesia, millions' },
-  );
-  const growthChart = lineChart(
-    GDP_GROWTH.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}%`, color: '#b45309', yLabel: 'GDP growth, percent per year' },
-  );
-  const islandDonut = donutChart(
-    ISLAND_GROUPS.map((g) => ({ label: g.name, value: g.population, color: ISLAND_COLORS[g.name] })),
-    { centerTop: '284.4m', centerBottom: 'people, 2025' },
-  );
-  const islandLegend = ISLAND_GROUPS.map((g) => `<li><span class="swatch" style="background:${ISLAND_COLORS[g.name]}"></span>${g.name} — <strong>${g.share}%</strong> (${formatNumber(g.population)})</li>`).join('');
-  const releases = RELEASES.map((r) => `<li><a href="${r.page}"><time>${r.date}</time><span>${r.title}</span><em>${r.publisher}</em></a></li>`).join('');
-  return `${pageHead('Indonesia in numbers',
-    'The population, economy, prices, jobs and wellbeing of the world’s fourth most populous country — every figure with its source and year. Built from the published releases of BPS (Statistics Indonesia), the United Nations and the Ministry of Health.')}
-  <section class="hero-facts">
-    <div><strong>${COUNTRY.provinces}</strong><span>provinces</span></div>
-    <div><strong>${formatNumber(COUNTRY.landAreaKm2)} km²</strong><span>land area</span></div>
-    <div><strong>${COUNTRY.islands}</strong><span>islands</span></div>
-    <div><strong>3</strong><span>time zones</span></div>
-    <div><strong>${COUNTRY.capital}</strong><span>capital</span></div>
+export function viewHome() {
+  return `
+  <section class="hero">
+    <p class="kicker">National statistics · ${esc(COUNTRY.name)}</p>
+    <h1>Indonesia in numbers</h1>
+    <p class="lede">One small, fast site for the figures people actually look up: how many
+    people live here, how the economy is doing, what things cost, who works,
+    who is poor — and how every one of the ${COUNTRY.provinces} provinces compares.</p>
+    <ul class="fact-strip">
+      <li>Capital: <b>${esc(COUNTRY.capital)}</b></li>
+      <li>Provinces: <b>${COUNTRY.provinces}</b></li>
+      <li>Regencies &amp; cities: <b>${COUNTRY.regenciesCities}</b></li>
+      <li>Islands: <b>${esc(COUNTRY.islands)}</b></li>
+      <li>Land area: <b class="num">${fmtInt(COUNTRY.landAreaKm2)} km²</b></li>
+      <li>Currency: <b>${esc(COUNTRY.currency)}</b></li>
+      <li>Time zones: <b>${COUNTRY.timeZones.map(esc).join(' · ')}</b></li>
+    </ul>
   </section>
-  <section class="kpi-grid">${kpis}</section>
+  ${statCards()}
   <div class="two-col">
-    ${chartCard('Population, 2010–2025', popChart, 'BPS Population Census 2010 & 2020; BPS mid-year estimates 2023–2025.')}
-    ${chartCard('Economic growth, 2020–2025', growthChart, 'BPS, Official Statistics News, Feb 2025 & Feb 2026.')}
-  </div>
-  <div class="two-col">
-    <section class="card"><h2>Where people live</h2>
-      <div class="donut-wrap">${islandDonut}<ul class="legend">${islandLegend}</ul></div>
-      ${sourceLine('BPS mid-2025 island-group populations. Java holds 55.6% of all Indonesians.')}
+    <section>
+      <div class="section-head"><h2>Where people live</h2><a href="#/population">Population →</a></div>
+      <p>More than half the country — 55.6% — lives on Java. The other six
+      island groups share the rest.</p>
+      ${shareBars(ISLAND_GROUPS.map((g) => ({
+        label: g.name,
+        value: g.share,
+        display: `${g.share.toFixed(1)}%`,
+        hot: g.name === 'Java',
+      })), 100)}
+      ${srcLine('BPS, mid-2025 island-group populations.')}
     </section>
-    <section class="card"><h2>Latest releases</h2>
-      <ul class="releases">${releases}</ul>
-      ${sourceLine('All releases are BPS Official Statistics News unless noted.')}
+    <section>
+      <div class="section-head"><h2>Latest releases</h2><a href="#/sources">All sources →</a></div>
+      ${releaseList()}
     </section>
   </div>`;
 }
 
-function populationPage() {
-  const top10 = [...PROVINCES].sort((a, b) => b.population - a.population).slice(0, 10);
-  const topChart = barChart(
-    top10.map((p) => ({ label: p.name, value: p.population / 1000000, note: '' })),
-    { format: (v) => `${v.toFixed(1)}m`, color: '#1d4ed8', labelWidth: 150 },
-  );
-  const ageBars = barChart(
-    AGE_STRUCTURE.map((a) => ({ label: a.group, value: a.share })),
-    { format: (v) => `${v.toFixed(1)}%`, color: '#047857', labelWidth: 150 },
-  );
-  const trend = lineChart(
-    POPULATION_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(1)}m`, color: '#1d4ed8', yLabel: 'Population, millions' },
-  );
-  return `${pageHead('Population & demography',
-    '284.4 million people at mid-2025, growing 0.79% a year — the world’s fourth largest population, young and still urbanising.')}
-  <section class="kpi-grid">
-    <div class="kpi static"><span class="kpi-label">Population, mid-2025</span><span class="kpi-value">284.4m</span><span class="kpi-meta">BPS mid-year estimate</span><span class="kpi-note">UN World Population Prospects puts it at 285.7m.</span></div>
-    <div class="kpi static"><span class="kpi-label">Median age</span><span class="kpi-value">${DEMOGRAPHY.medianAge} years</span><span class="kpi-meta">2024 · UN</span><span class="kpi-note">A young country: a quarter of people are under 15.</span></div>
-    <div class="kpi static"><span class="kpi-label">Urban population</span><span class="kpi-value">${DEMOGRAPHY.urbanShare}%</span><span class="kpi-meta">2024 · UN</span><span class="kpi-note">59.0% live in towns and cities.</span></div>
-    <div class="kpi static"><span class="kpi-label">Density</span><span class="kpi-value">${DEMOGRAPHY.density} / km²</span><span class="kpi-meta">mid-2025 · BPS</span><span class="kpi-note">Jakarta reaches 16,155 per km²; South Papua just 5.</span></div>
-  </section>
-  <div class="two-col">
-    ${chartCard('Population, 2010–2025 (million)', trend, 'BPS Population Census 2010 & 2020; BPS estimates 2023–2025.')}
-    ${chartCard('Age structure, 2024 (% of population)', ageBars, 'UN World Population Prospects 2024.')}
+export function viewPopulation() {
+  return `
+  <p class="kicker">Population</p>
+  <h1>284.4 million people</h1>
+  <p class="lede">Indonesia is the world's fourth most populous country. Growth has slowed
+  to 0.79% a year, and the population is still young: the median age is 30.1.</p>
+  <div class="chart"><h3>Population, 2010–2025</h3>
+    ${lineChart(POPULATION_SERIES.map((p) => ({ label: String(p.year), value: p.value })), (v) => `${v.toFixed(1)}m`)}
+    ${srcLine('BPS census counts for 2010 and 2020; BPS mid-year estimates after that.')}
   </div>
-  ${chartCard('Largest provinces by population, mid-2025 (million)', topChart, 'BPS mid-2025, via Profil Kesehatan Indonesia 2025. West Java alone has 50.8 million people — more than Spain.')}
-  <section class="card"><h2>Reading the numbers</h2>
-    <p>More than half of Indonesians — 55.6% — live on Java, an island about the size of England and Wales that holds six provinces and the capital. The three Javanese provinces of West, Central and East Java are each larger than most countries: together they hold 131 million people. At the other end, the six Papuan provinces together hold 5.8 million across a land area larger than Java and Sumatra combined.</p>
-    <p>Growth has slowed steadily: the population rose 0.79% in 2025, down from above 1% a decade ago, as fertility fell to 2.10 children per woman (UN, 2025).</p>
-  </section>`;
+  <ul class="kpi-list">
+    <li><span class="kpi-value num">${DEMOGRAPHY.medianAge}</span><span class="kpi-label">Median age, years (${DEMOGRAPHY.medianAgeYear})</span></li>
+    <li><span class="kpi-value num">${DEMOGRAPHY.urbanShare.toFixed(1)}%</span><span class="kpi-label">Living in towns and cities (${DEMOGRAPHY.urbanYear})</span></li>
+    <li><span class="kpi-value num">${DEMOGRAPHY.density}</span><span class="kpi-label">People per km², mid-2025</span></li>
+    <li><span class="kpi-value num">${DEMOGRAPHY.javaShare.toFixed(1)}%</span><span class="kpi-label">Living on Java (${DEMOGRAPHY.javaShareYear})</span></li>
+    <li><span class="kpi-value num">${DEMOGRAPHY.growthRate.toFixed(2)}%</span><span class="kpi-label">Population growth (${DEMOGRAPHY.growthRateYear})</span></li>
+    <li><span class="kpi-value num">${COUNTRY.regenciesCities}</span><span class="kpi-label">Regencies and cities</span></li>
+  </ul>
+  <h2>Age structure, 2024</h2>
+  <p>Two in three Indonesians are of working age. Children are a quarter of the
+  population; older people are still a small share, but growing.</p>
+  ${shareBars(AGE_STRUCTURE.map((a) => ({
+    label: `${a.group} — ${a.note}`,
+    value: a.share,
+    display: `${a.share.toFixed(1)}%`,
+    hot: a.group.startsWith('15'),
+  })), 100)}
+  ${srcLine('UN World Population Prospects 2024.')}
+  <h2>Population by island group, mid-2025</h2>
+  <table class="data-table">
+    <thead><tr><th>Island group</th><th class="num">Population</th><th class="num">Share</th></tr></thead>
+    <tbody>${ISLAND_GROUPS.map(
+      (g) => `<tr><td>${esc(g.name)}</td><td class="num">${fmtInt(g.population)}</td><td class="num">${g.share.toFixed(1)}%</td></tr>`,
+    ).join('')}</tbody>
+  </table>
+  ${srcLine('BPS via Wikipedia “Provinces of Indonesia”, mid-2025.')}
+  <p class="fine">${esc(COUNTRY.capitalNote)}</p>`;
 }
 
-function economyPage() {
-  const growth = lineChart(
-    GDP_GROWTH.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}%`, color: '#b45309', yLabel: 'GDP growth, percent' },
-  );
-  const perCapita = barChart(
-    GDP_PER_CAPITA.map((p) => ({ label: String(p.year), value: p.value })),
-    { format: (v) => `Rp${v.toFixed(1)}m`, color: '#047857', labelWidth: 60 },
-  );
-  const sectorDonut = donutChart(
-    GDP_SECTORS.map((s, i) => ({ label: s.name, value: s.share, color: ['#b45309', '#1d4ed8', '#047857', '#7c3aed', '#be185d', '#94a3b8'][i] })),
-    { centerTop: 'Rp23,821T', centerBottom: 'GDP, 2025' },
-  );
-  const sectorRows = GDP_SECTORS.map((s) => `<tr><td>${s.name}</td><td>${s.share.toFixed(2)}%</td><td>${s.growth === null ? '—' : `${s.growth > 0 ? '+' : ''}${s.growth.toFixed(2)}%`}</td></tr>`).join('');
-  const notes = ECONOMY_NOTES.map((n) => `<li>${n}</li>`).join('');
-  return `${pageHead('Economy',
-    'A US$1.5 trillion economy that grew 5.11% in 2025 — its fastest pace since 2022 — on household spending and investment.')}
-  <section class="kpi-grid">
-    <div class="kpi static"><span class="kpi-label">GDP, 2025</span><span class="kpi-value">Rp23,821T</span><span class="kpi-meta">current prices · BPS</span><span class="kpi-note">About US$1.5 trillion at market exchange rates.</span></div>
-    <div class="kpi static"><span class="kpi-label">Growth, 2025</span><span class="kpi-value">5.11%</span><span class="kpi-meta">year on year · BPS</span><span class="kpi-note">Q4 2025 grew 5.39% year on year.</span></div>
-    <div class="kpi static"><span class="kpi-label">GDP per capita, 2025</span><span class="kpi-value">Rp83.7m</span><span class="kpi-meta">US$5,083 · BPS</span><span class="kpi-note">Up from Rp78.6m (US$4,960) in 2024.</span></div>
-    <div class="kpi static"><span class="kpi-label">Largest industry</span><span class="kpi-value">19.07%</span><span class="kpi-meta">manufacturing share · 2025</span><span class="kpi-note">Manufacturing is still the economy’s backbone.</span></div>
-  </section>
-  <div class="two-col">
-    ${chartCard('GDP growth, 2020–2025 (%)', growth, 'BPS. The 2020 contraction (−2.07%) was the pandemic year.')}
-    ${chartCard('GDP per capita, 2022–2025 (Rp million)', perCapita, 'BPS, Official Statistics News, Feb 2025 & Feb 2026.')}
+export function viewEconomy() {
+  return `
+  <p class="kicker">Economy</p>
+  <h1>An economy of Rp23,821 trillion</h1>
+  <p class="lede">GDP grew 5.11% in 2025 — the fastest annual pace since 2022 — and GDP per
+  person reached Rp83.7 million (US$5,083).</p>
+  <ul class="kpi-list">
+    <li><span class="kpi-value num">Rp23,821T</span><span class="kpi-label">Nominal GDP, 2025 (BPS)</span></li>
+    <li><span class="kpi-value num">5.11%</span><span class="kpi-label">Growth, 2025, year on year</span></li>
+    <li><span class="kpi-value num">Rp83.7m</span><span class="kpi-label">GDP per capita, 2025</span></li>
+    <li><span class="kpi-value num">5.39%</span><span class="kpi-label">Q4 2025 growth, strongest quarter</span></li>
+  </ul>
+  <div class="chart"><h3>GDP growth, % per year</h3>
+    ${lineChart(GDP_GROWTH.map((p) => ({ label: String(p.year), value: p.value })), pct2)}
+    ${srcLine('BPS, constant 2010 prices. 2020 was the pandemic contraction.')}
   </div>
-  <div class="two-col">
-    <section class="card"><h2>What the economy is made of</h2>
-      <div class="donut-wrap">${sectorDonut}</div>
-      ${sourceLine('BPS, Official Statistics News No. 18/02/Th. XXIX, 5 Feb 2026. Shares at current prices.')}
-    </section>
-    <section class="card"><h2>Sectors, share and growth in 2025</h2>
-      <table class="data-table"><thead><tr><th>Industry</th><th>Share of GDP</th><th>Growth</th></tr></thead>
-      <tbody>${sectorRows}</tbody></table>
-      ${sourceLine('BPS. Growth at constant 2010 prices.')}
-    </section>
+  <div class="chart"><h3>GDP per capita, million rupiah</h3>
+    ${columnChart(GDP_PER_CAPITA.map((p) => ({ label: String(p.year), value: p.value })), (v) => `Rp${v.toFixed(1)}m`)}
+    ${srcLine('BPS. Up from Rp78.6m in 2024.')}
   </div>
-  <section class="card"><h2>What drove 2025</h2><ul class="bullets">${notes}</ul></section>`;
+  <h2>What the economy is made of, 2025</h2>
+  <table class="data-table">
+    <thead><tr><th>Industry</th><th class="num">Share of GDP</th><th class="num">Growth</th></tr></thead>
+    <tbody>${GDP_SECTORS.map(
+      (s) => `<tr><td>${esc(s.name)}</td><td class="num">${s.share.toFixed(2)}%</td><td class="num">${s.growth === null ? '—' : `${s.growth.toFixed(2)}%`}</td></tr>`,
+    ).join('')}</tbody>
+  </table>
+  ${srcLine('BPS, Official Statistics News No. 18/02/Th. XXIX, 5 February 2026.')}
+  <h2>Reading the year</h2>
+  <ul class="note-list">${ECONOMY_NOTES.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
 }
 
-function pricesPage() {
-  const chart = lineChart(
-    INFLATION_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}%`, color: '#be185d', yLabel: 'Inflation, percent per year' },
-  );
-  const rows = INFLATION_SERIES.map((p) => {
-    const prev = INFLATION_SERIES.find((q) => q.year === p.year - 1);
-    const change = prev ? `${p.value > prev.value ? '+' : ''}${(p.value - prev.value).toFixed(2)} pts` : '—';
-    return `<tr><td>${p.year}</td><td>${p.value.toFixed(2)}%</td><td>${change}</td><td>${p.value >= 1.5 && p.value <= 3.5 ? 'Inside target' : 'Outside target'}</td></tr>`;
-  }).join('');
-  const notes = PRICES_NOTES.map((n) => `<li>${n}</li>`).join('');
-  return `${pageHead('Prices & inflation',
-    'Consumer prices rose 2.92% in 2025 — inside Bank Indonesia’s target range after the 2022 spike.')}
-  <section class="kpi-grid">
-    <div class="kpi static"><span class="kpi-label">Inflation, 2025</span><span class="kpi-value">2.92%</span><span class="kpi-meta">per year · BPS</span><span class="kpi-note">Up from 1.57% in 2024 as food and administered prices rose.</span></div>
-    <div class="kpi static"><span class="kpi-label">Target range</span><span class="kpi-value">1.5–3.5%</span><span class="kpi-meta">Bank Indonesia</span><span class="kpi-note">The target is 2.5% ± 1 point.</span></div>
-    <div class="kpi static"><span class="kpi-label">Peak, recent years</span><span class="kpi-value">5.51%</span><span class="kpi-meta">2022 · BPS</span><span class="kpi-note">The fuel-subsidy adjustment year.</span></div>
-    <div class="kpi static"><span class="kpi-label">Food poverty line</span><span class="kpi-value">Rp454,299</span><span class="kpi-meta">per person / month · Mar 2025</span><span class="kpi-note">74.58% of the poverty line is food.</span></div>
-  </section>
-  <div class="two-col">
-    ${chartCard('Consumer price inflation, 2020–2025 (%)', chart, 'BPS Consumer Price Index, annual change.')}
-    <section class="card"><h2>Inflation by year</h2>
-      <table class="data-table"><thead><tr><th>Year</th><th>Inflation</th><th>Change</th><th>vs target</th></tr></thead>
-      <tbody>${rows}</tbody></table>
-      ${sourceLine('BPS. Target range 1.5–3.5% (Bank Indonesia).')}
-    </section>
+export function viewPrices() {
+  return `
+  <p class="kicker">Prices</p>
+  <h1>Inflation: 2.92% in 2025</h1>
+  <p class="lede">Consumer prices rose 2.92% in 2025, inside Bank Indonesia's 1.5–3.5%
+  target range — after the 5.51% spike of 2022 that followed the fuel-subsidy adjustment.</p>
+  <div class="chart"><h3>Consumer price inflation, % per year</h3>
+    ${lineChart(INFLATION_SERIES.map((p) => ({ label: String(p.year), value: p.value })), pct2)}
+    ${srcLine('BPS Consumer Price Index releases, 2020–2025.')}
   </div>
-  <section class="card"><h2>What moves prices</h2><ul class="bullets">${notes}</ul></section>`;
+  <h2>What to know</h2>
+  <ul class="note-list">${PRICES_NOTES.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+  <p>Bank Indonesia targets inflation of 2.5% ± 1 point. Food is the most sensitive
+  part of the basket for low-income households: the food poverty line was
+  Rp454,299 per person per month in March 2025.</p>`;
 }
 
-function labourPage() {
-  const chart = lineChart(
-    UNEMPLOYMENT_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}%`, color: '#047857', yLabel: 'Unemployment rate, percent' },
-  );
-  const genderBars = barChart([
-    { label: 'Men', value: LABOUR.maleFeb2025 },
-    { label: 'Women', value: LABOUR.femaleFeb2025 },
-    { label: 'All workers', value: LABOUR.feb2025 },
-  ], { format: (v) => `${v.toFixed(2)}%`, color: '#1d4ed8', labelWidth: 110 });
-  const qualityBars = barChart([
-    { label: 'Informal jobs', value: LABOUR.informalShare },
-    { label: 'Part-time workers', value: LABOUR.partTimeShare },
-    { label: 'Underemployed', value: LABOUR.underemployedShare },
-  ], { format: (v) => `${v.toFixed(2)}%`, color: '#b45309', labelWidth: 150 });
-  return `${pageHead('Labour',
-    'Unemployment was 4.76% in February 2025 — the lowest since 1997 — but most jobs are still informal.')}
-  <section class="kpi-grid">
-    <div class="kpi static"><span class="kpi-label">Unemployment, Feb 2025</span><span class="kpi-value">4.76%</span><span class="kpi-meta">BPS Sakernas</span><span class="kpi-note">Down 0.06 points on February 2024.</span></div>
-    <div class="kpi static"><span class="kpi-label">Unemployment, Aug 2025</span><span class="kpi-value">4.85%</span><span class="kpi-meta">BPS Sakernas</span><span class="kpi-note">7.46 million people out of work.</span></div>
-    <div class="kpi static"><span class="kpi-label">Informal jobs</span><span class="kpi-value">${LABOUR.informalShare}%</span><span class="kpi-meta">Aug 2025 · BPS</span><span class="kpi-note">84.58 million workers without a contract or social protection.</span></div>
-    <div class="kpi static"><span class="kpi-label">Average wage</span><span class="kpi-value">Rp3.33m</span><span class="kpi-meta">per month · Aug 2025</span><span class="kpi-note">Average monthly wage of employees (BPS Sakernas).</span></div>
-  </section>
-  <div class="two-col">
-    ${chartCard('Unemployment rate, 2020–2025 (%)', chart, 'BPS Sakernas, August survey each year (2025: August).')}
-    ${chartCard('Unemployment by sex, February 2025 (%)', genderBars, 'BPS Sakernas, February 2025.')}
+export function viewLabour() {
+  return `
+  <p class="kicker">Labour</p>
+  <h1>Unemployment at its lowest since 1997</h1>
+  <p class="lede">The open unemployment rate was 4.76% in February 2025 — 4.98% for men,
+  4.41% for women — and 4.85% in the August 2025 survey.</p>
+  <div class="chart"><h3>Open unemployment rate, % of labour force (August survey)</h3>
+    ${lineChart(UNEMPLOYMENT_SERIES.map((p) => ({ label: String(p.year), value: p.value })), pct2)}
+    ${srcLine('BPS National Labour Force Survey (Sakernas).')}
   </div>
-  ${chartCard('Job quality, August 2025 (% of workers)', qualityBars, 'BPS Sakernas, August 2025. Underemployed = working under 35 hours a week and wanting more work (11.6 million people).')}
-  <section class="card"><h2>Reading the numbers</h2>
-    <p>The headline rate keeps falling, but the rate alone flatters the picture: only 67.32% of employed Indonesians worked full-time in August 2025, and 24.77% worked part-time. The open unemployment rate counts only people with no paid work at all in the survey week — not even one hour.</p>
-  </section>`;
+  <ul class="kpi-list">
+    <li><span class="kpi-value num">${LABOUR.feb2025.toFixed(2)}%</span><span class="kpi-label">Unemployment, February 2025</span></li>
+    <li><span class="kpi-value num">${LABOUR.maleFeb2025.toFixed(2)}% / ${LABOUR.femaleFeb2025.toFixed(2)}%</span><span class="kpi-label">Men / women, February 2025</span></li>
+    <li><span class="kpi-value num">${LABOUR.informalShare.toFixed(1)}%</span><span class="kpi-label">Working informally (${LABOUR.informalYear})</span></li>
+    <li><span class="kpi-value num">${LABOUR.partTimeShare.toFixed(2)}%</span><span class="kpi-label">Working part time, Aug 2025</span></li>
+    <li><span class="kpi-value num">${LABOUR.underemployedShare.toFixed(2)}%</span><span class="kpi-label">Underemployed — ${LABOUR.underemployedMillion.toFixed(1)}m people</span></li>
+    <li><span class="kpi-value num">Rp${fmtInt(LABOUR.avgWageRp)}</span><span class="kpi-label">Average monthly wage, Aug 2025</span></li>
+  </ul>
+  <p>${esc(LABOUR.avgWageNote)} Most workers — ${LABOUR.informalShare.toFixed(1)}% — are in
+  informal work, without a formal contract or social protection.</p>`;
 }
 
-function welfarePage() {
-  const povertyChart = lineChart(
-    POVERTY_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}%`, color: '#047857', yLabel: 'Poverty rate, percent' },
-  );
-  const hdiChart = lineChart(
-    HDI_SERIES.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}`, color: '#1d4ed8', yLabel: 'HDI, 0–100' },
-  );
-  const leChart = lineChart(
-    LIFE_EXPECTANCY.map((p) => ({ x: p.year, y: p.value })),
-    { format: (v) => `${v.toFixed(2)}`, color: '#be185d', yLabel: 'Life expectancy, years' },
-  );
-  const components = HDI_COMPONENTS.map((c) => `<tr><td>${c.name}</td><td>${c.value}</td><td>${c.change}</td></tr>`).join('');
-  return `${pageHead('Poverty & wellbeing',
-    'Poverty fell to 8.47% in March 2025 — the lowest in two decades — while human development reached 75.90.')}
-  <section class="kpi-grid">
-    <div class="kpi static"><span class="kpi-label">Poverty rate, Mar 2025</span><span class="kpi-value">${POVERTY.mar2025}%</span><span class="kpi-meta">BPS Susenas</span><span class="kpi-note">${POVERTY.mar2025Million} million people; 8.25% by September 2025.</span></div>
-    <div class="kpi static"><span class="kpi-label">Poverty line</span><span class="kpi-value">Rp609,160</span><span class="kpi-meta">per person / month · Mar 2025</span><span class="kpi-note">About Rp20,305 a day. Rural poverty (11.03%) is far above urban (6.73%).</span></div>
-    <div class="kpi static"><span class="kpi-label">Extreme poverty</span><span class="kpi-value">${POVERTY.extremeMar2025}%</span><span class="kpi-meta">Mar 2025 · BPS</span><span class="kpi-note">${POVERTY.extremeMillion} million people below US$2.15 a day (2017 PPP).</span></div>
-    <div class="kpi static"><span class="kpi-label">Life expectancy</span><span class="kpi-value">74.47 years</span><span class="kpi-meta">2025 · BPS</span><span class="kpi-note">Up 0.32 years on 2024; 73.37 in 2020.</span></div>
-  </section>
-  <div class="two-col">
-    ${chartCard('Poverty rate, 2021–2025 (%)', povertyChart, 'BPS Susenas, September survey each year.')}
-    ${chartCard('Human Development Index, 2020–2025', hdiChart, 'BPS. HDI rose from 72.81 in 2020 to 75.90 in 2025.')}
+export function viewWelfare() {
+  return `
+  <p class="kicker">Poverty &amp; wellbeing</p>
+  <h1>Poverty 8.47%, HDI 75.90</h1>
+  <p class="lede">Poverty keeps falling — 8.47% in March 2025, 8.25% by September — while
+  human development reached 75.90 in 2025, the “high” band, up 0.88 points on 2024.</p>
+  <div class="chart"><h3>Poverty rate, % of population (September survey)</h3>
+    ${lineChart(POVERTY_SERIES.map((p) => ({ label: String(p.year), value: p.value })), pct2)}
+    ${srcLine('BPS National Socio-Economic Survey (Susenas).')}
   </div>
-  <div class="two-col">
-    ${chartCard('Life expectancy at birth, 2020–2025 (years)', leChart, 'BPS.')}
-    <section class="card"><h2>What makes up the HDI, 2025</h2>
-      <table class="data-table"><thead><tr><th>Component</th><th>Value</th><th>Change</th></tr></thead>
-      <tbody>${components}</tbody></table>
-      ${sourceLine('BPS, Official Statistics News No. 104/11/Th. XXVIII, 5 Nov 2025.')}
-    </section>
+  <ul class="kpi-list">
+    <li><span class="kpi-value num">${POVERTY.mar2025.toFixed(2)}%</span><span class="kpi-label">Poverty, March 2025 — ${POVERTY.mar2025Million.toFixed(2)}m people</span></li>
+    <li><span class="kpi-value num">${POVERTY.urbanMar2025.toFixed(2)}% / ${POVERTY.ruralMar2025.toFixed(2)}%</span><span class="kpi-label">Urban / rural poverty, March 2025</span></li>
+    <li><span class="kpi-value num">Rp${fmtInt(POVERTY.povertyLineRp)}</span><span class="kpi-label">Poverty line, per person per month</span></li>
+    <li><span class="kpi-value num">${POVERTY.extremeMar2025.toFixed(2)}%</span><span class="kpi-label">Extreme poverty — ${POVERTY.extremeMillion.toFixed(2)}m people</span></li>
+  </ul>
+  <p class="fine">${esc(POVERTY.povertyLineNote)}</p>
+  <div class="chart"><h3>Human Development Index, 0–100</h3>
+    ${lineChart(HDI_SERIES.map((p) => ({ label: String(p.year), value: p.value })), (v) => v.toFixed(2))}
+    ${srcLine('BPS, November releases.')}
+  </div>
+  <h2>What makes up the HDI, 2025</h2>
+  <table class="data-table">
+    <thead><tr><th>Component</th><th>Value</th><th>Change on 2024</th></tr></thead>
+    <tbody>${HDI_COMPONENTS.map(
+      (c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.value)}</td><td>${esc(c.change)}</td></tr>`,
+    ).join('')}</tbody>
+  </table>
+  <div class="chart"><h3>Life expectancy at birth, years</h3>
+    ${lineChart(LIFE_EXPECTANCY.map((p) => ({ label: String(p.year), value: p.value })), (v) => v.toFixed(2))}
+    ${srcLine('BPS. 74.47 years in 2025, up 0.32 years on 2024.')}
   </div>`;
 }
 
-function provincesPage(state) {
-  const islands = ['All', ...new Set(PROVINCES.map((p) => p.island))];
-  const chips = islands.map((name) => `<button type="button" class="chip${state.island === name ? ' active' : ''}" data-island="${name}">${name}</button>`).join('');
-  let rows = PROVINCES.filter((p) => (state.island === 'All' || p.island === state.island)
-    && (state.query === '' || p.name.toLowerCase().includes(state.query) || p.id.toLowerCase().includes(state.query) || p.capital.toLowerCase().includes(state.query)));
-  const keys = { population: (p) => p.population, area: (p) => p.area, density: (p) => p.density, name: (p) => p.name };
-  rows = [...rows].sort((a, b) => {
-    const ka = keys[state.sortKey](a);
-    const kb = keys[state.sortKey](b);
-    const cmp = typeof ka === 'string' ? ka.localeCompare(kb) : ka - kb;
-    return state.sortDir === 'asc' ? cmp : -cmp;
-  });
-  const total = rows.reduce((sum, p) => sum + p.population, 0);
-  const nationalTotal = PROVINCES.reduce((sum, p) => sum + p.population, 0);
-  const sortArrow = (key) => (state.sortKey === key ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
-  const tableRows = rows.map((p, i) => `<tr data-province="${p.name}" class="${state.selected === p.name ? 'selected' : ''}">
-    <td>${i + 1}</td><td><strong>${p.name}</strong><br><span class="sub">${p.id}</span></td>
-    <td>${p.capital}</td><td>${p.island}</td>
-    <td>${formatNumber(p.population)}</td><td>${formatNumber(Math.round(p.area))}</td>
-    <td>${formatNumber(p.density)}</td><td>${((p.population / nationalTotal) * 100).toFixed(2)}%</td></tr>`).join('');
-  const selected = PROVINCES.find((p) => p.name === state.selected);
-  const detail = selected ? `<section class="card province-detail"><h2>${selected.name} <span class="sub">(${selected.id})</span></h2>
-    <div class="detail-grid">
-      <div><strong>${formatNumber(selected.population)}</strong><span>people, mid-2025</span></div>
-      <div><strong>${((selected.population / nationalTotal) * 100).toFixed(2)}%</strong><span>of Indonesia</span></div>
-      <div><strong>${formatNumber(Math.round(selected.area))} km²</strong><span>land area</span></div>
-      <div><strong>${formatNumber(selected.density)} / km²</strong><span>density</span></div>
-      <div><strong>${selected.capital}</strong><span>capital</span></div>
-      <div><strong>${selected.island}</strong><span>island group</span></div>
+const ISLANDS = ['All', 'Sumatra', 'Java', 'Kalimantan', 'Sulawesi', 'Nusa Tenggara', 'Maluku', 'Papua'];
+
+export function viewProvinces() {
+  return `
+  <p class="kicker">Provinces explorer</p>
+  <h1>All 38 provinces</h1>
+  <p class="lede">Search, filter by island, sort any column, and click a row for the detail.
+  Populations and areas are BPS mid-2025 figures.</p>
+  <div class="explorer-tools">
+    <input type="search" id="province-search" placeholder="Search by province, capital or island…" aria-label="Search provinces">
+    <div class="chips" role="group" aria-label="Filter by island">
+      ${ISLANDS.map((is) => `<button type="button" class="chip" data-island="${esc(is)}" aria-pressed="${is === 'All'}">${esc(is)}</button>`).join('')}
     </div>
-    <p>${selected.name === 'West Java' ? 'The most populous province in Indonesia — 50.8 million people, more than Spain — and the centre of the Jakarta–Bandung urban corridor.'
-      : selected.name === 'Jakarta' ? 'The capital and the densest province by far: 16,155 people per km² on just 662 km² of land.'
-        : selected.name === 'South Papua' ? 'The least populous province: 549,700 people across 117,859 km² — 5 people per km².'
-          : `${selected.name} is home to ${formatNumber(selected.population)} people across ${formatNumber(Math.round(selected.area))} km² of ${selected.island}.`}</p>
-    <p class="source">Source: BPS mid-2025, via Wikipedia “Provinces of Indonesia”.</p></section>` : '';
-  return `${pageHead('Provinces explorer',
-    'All 38 provinces, mid-2025. Search by name or capital, filter by island, sort any column — and tap a row to inspect a province.')}
-  <section class="card controls-card">
-    <div class="controls">
-      <label class="search-box">Search provinces
-        <input id="province-search" type="search" placeholder="Try “Java”, “Medan” or “Papua”…" value="${state.query.replace(/"/g, '&quot;')}" autocomplete="off">
-      </label>
-      <div class="chips" role="group" aria-label="Filter by island">${chips}</div>
-    </div>
-    <p class="count-line">Showing <strong>${rows.length}</strong> of 38 provinces · <strong>${formatNumber(total)}</strong> people in this selection · sorted by ${state.sortKey} ${state.sortDir === 'asc' ? 'ascending' : 'descending'}</p>
+  </div>
+  <p class="count-line" aria-live="polite"></p>
+  <div class="provinces-wrap">
+    <table class="data-table provinces">
+      <thead><tr>
+        <th><button type="button" data-sort="name">Province ↕</button></th>
+        <th><button type="button" data-sort="capital">Capital ↕</button></th>
+        <th><button type="button" data-sort="island">Island ↕</button></th>
+        <th class="num"><button type="button" data-sort="population">Population ↕</button></th>
+        <th class="num"><button type="button" data-sort="area">Area km² ↕</button></th>
+        <th class="num"><button type="button" data-sort="density">Density ↕</button></th>
+      </tr></thead>
+      <tbody id="province-rows"></tbody>
+    </table>
+  </div>
+  <section class="province-detail" aria-live="polite">
+    <h2>Pick a province</h2>
+    <p>Click any row in the table to see that province's capital, island,
+    population, land area and density.</p>
   </section>
-  ${detail}
-  <section class="card table-card"><div class="table-scroll"><table class="data-table provinces">
-    <thead><tr><th>#</th>
-      <th><button type="button" class="sort-btn" data-sort="name">Province${sortArrow('name')}</button></th>
-      <th>Capital</th><th>Island</th>
-      <th><button type="button" class="sort-btn" data-sort="population">Population${sortArrow('population')}</button></th>
-      <th><button type="button" class="sort-btn" data-sort="area">Area (km²)${sortArrow('area')}</button></th>
-      <th><button type="button" class="sort-btn" data-sort="density">Density / km²${sortArrow('density')}</button></th>
-      <th>Share</th></tr></thead>
-    <tbody>${tableRows || '<tr><td colspan="8">No provinces match that search.</td></tr>'}</tbody></table></div>
-    ${sourceLine(`BPS mid-2025 populations, land areas and densities, via Wikipedia “Provinces of Indonesia”. Shares are of the national total of ${formatNumber(nationalTotal)} (the sum of the 38 provinces as published).`)}
-  </section>`;
+  ${srcLine('BPS mid-2025 province populations via Wikipedia “Provinces of Indonesia” and Kemenkes Profil Kesehatan Indonesia 2025.')}`;
 }
 
-function sourcesPage() {
-  const groups = SOURCES.map((g) => `<section class="card"><h2>${g.publisher}</h2><ul class="bullets">${g.items.map((item) => `<li>${item}</li>`).join('')}</ul></section>`).join('');
-  const methods = METHODS.map((m) => `<li>${m}</li>`).join('');
-  return `${pageHead('Sources & methods',
-    'Every figure on this site comes from a published source. Here is each one, and how the figures are defined.')}
-  ${groups}
-  <section class="card"><h2>Methods & notes</h2><ul class="bullets">${methods}</ul></section>
-  <section class="card"><h2>About NusaStat</h2>
-    <p>NusaStat is an independent reader’s guide to Indonesia’s official statistics — not affiliated with BPS, the United Nations or the Ministry of Health. Figures are reproduced as published, with the publisher and reference year beside each one. Where publishers disagree (for example the BPS and UN population totals for 2025), both figures are shown and the difference is noted.</p>
-    <p>This site works entirely offline: every page, chart and figure is in its own files, and it makes no network request. It was built for the make.fun “Make the best national statistics site” bounty.</p>
-  </section>`;
-}
+export function mountProvinces(root) {
+  const state = { q: '', island: 'All', sort: 'population', dir: -1, selected: null };
+  const rowsEl = root.querySelector('#province-rows');
+  const countEl = root.querySelector('.count-line');
+  const detailEl = root.querySelector('.province-detail');
+  const searchEl = root.querySelector('#province-search');
 
-export function renderPage(route, state) {
-  switch (route) {
-    case 'population': return { title: 'Population & demography', html: populationPage() };
-    case 'economy': return { title: 'Economy', html: economyPage() };
-    case 'prices': return { title: 'Prices & inflation', html: pricesPage() };
-    case 'labour': return { title: 'Labour', html: labourPage() };
-    case 'welfare': return { title: 'Poverty & wellbeing', html: welfarePage() };
-    case 'provinces': return { title: 'Provinces explorer', html: provincesPage(state) };
-    case 'sources': return { title: 'Sources & methods', html: sourcesPage() };
-    default: return { title: 'Indonesia in numbers', html: homePage() };
+  function visible() {
+    const q = state.q.trim().toLowerCase();
+    let list = PROVINCES.filter((p) => {
+      if (state.island !== 'All' && p.island !== state.island) return false;
+      if (!q) return true;
+      return `${p.name} ${p.capital} ${p.island} ${p.id}`.toLowerCase().includes(q);
+    });
+    const key = state.sort;
+    list = [...list].sort((a, b) => {
+      const av = a[key];
+      const bv = b[key];
+      if (typeof av === 'number') return (av - bv) * state.dir;
+      return String(av).localeCompare(String(bv)) * state.dir;
+    });
+    return list;
   }
+
+  function render() {
+    const list = visible();
+    countEl.textContent = `Showing ${list.length} of ${PROVINCES.length} provinces`;
+    rowsEl.innerHTML = list.map(
+      (p) => `<tr data-province="${esc(p.name)}" aria-selected="${state.selected === p.name}">`
+        + `<td><strong>${esc(p.name)}</strong></td><td>${esc(p.capital)}</td><td>${esc(p.island)}</td>`
+        + `<td class="num">${fmtInt(p.population)}</td><td class="num">${fmtInt(Math.round(p.area))}</td>`
+        + `<td class="num">${fmtInt(p.density)}</td></tr>`,
+    ).join('');
+    root.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.island === state.island)));
+  }
+
+  function showDetail(name) {
+    const p = PROVINCES.find((x) => x.name === name);
+    if (!p) return;
+    state.selected = name;
+    const share = ((p.population / 284400000) * 100).toFixed(2);
+    detailEl.innerHTML = `<h2>${esc(p.name)} <span class="fine">(${esc(p.id)})</span></h2>`
+      + `<dl><div><dt>Capital</dt><dd>${esc(p.capital)}</dd></div>`
+      + `<div><dt>Island</dt><dd>${esc(p.island)}</dd></div>`
+      + `<div><dt>Population</dt><dd class="num">${fmtInt(p.population)}</dd></div>`
+      + `<div><dt>Land area</dt><dd class="num">${fmtInt(Math.round(p.area))} km²</dd></div>`
+      + `<div><dt>Density</dt><dd class="num">${fmtInt(p.density)} / km²</dd></div>`
+      + `<div><dt>Share of Indonesia</dt><dd class="num">${share}%</dd></div></dl>`;
+    render();
+  }
+
+  searchEl.addEventListener('input', () => { state.q = searchEl.value; render(); });
+  root.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+    state.island = c.dataset.island;
+    render();
+  }));
+  root.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.sort;
+    if (state.sort === key) state.dir *= -1;
+    else { state.sort = key; state.dir = key === 'name' || key === 'capital' || key === 'island' ? 1 : -1; }
+    render();
+  }));
+  rowsEl.addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-province]');
+    if (tr) showDetail(tr.dataset.province);
+  });
+  render();
+}
+
+export function viewSources() {
+  return `
+  <p class="kicker">Sources &amp; methods</p>
+  <h1>Where every figure comes from</h1>
+  <p class="lede">NusaStat shows published statistics only. Each page names its source and
+  year next to the figure; this page lists them all, and how the numbers are defined.</p>
+  ${SOURCES.map(
+    (s) => `<h2>${esc(s.publisher)}</h2><ul class="note-list">${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`,
+  ).join('')}
+  <h2>Methods</h2>
+  <ol class="note-list">${METHODS.map((m) => `<li>${esc(m)}</li>`).join('')}</ol>
+  <h2>Latest releases</h2>
+  <table class="data-table">
+    <thead><tr><th>Date</th><th>Release</th><th>Publisher</th></tr></thead>
+    <tbody>${RELEASES.map(
+      (r) => `<tr><td>${esc(r.date)}</td><td><a href="${r.page}">${esc(r.title)}</a></td><td>${esc(r.publisher)}</td></tr>`,
+    ).join('')}</tbody>
+  </table>`;
 }

@@ -1,35 +1,42 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="NusaStat — Indonesia in numbers: population, economy, prices, labour, poverty and all 38 provinces, from published BPS, UN and Ministry of Health figures.">
-<title>Indonesia in numbers — NusaStat · Statistik Indonesia</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='18' width='6' height='12' rx='1.5' fill='%23b45309'/%3E%3Crect x='12' y='10' width='6' height='20' rx='1.5' fill='%230f2a4a'/%3E%3Crect x='22' y='4' width='6' height='26' rx='1.5' fill='%23b45309'/%3E%3C/svg%3E">
+<title>NusaStat — Indonesia in numbers</title>
+<meta name="description" content="NusaStat is a small, fast site of Indonesia's national statistics: population, economy, prices, labour, poverty and all 38 provinces, from published BPS and UN figures.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e5f58'/%3E%3Ctext x='16' y='22' font-family='Georgia,serif' font-size='18' fill='%23f6f3ea' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/charts.css">
+<script type="module" src="js/main.js"></script>
 </head>
 <body>
-<header class="site-header">
-  <div class="wrap header-inner">
+<a class="skip" href="#app">Skip to content</a>
+<header class="masthead">
+  <div class="wrap masthead-in">
     <a class="brand" href="#/">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="34" height="34"><rect x="2" y="18" width="6" height="12" rx="1.5" fill="#f59e0b"/><rect x="12" y="10" width="6" height="20" rx="1.5" fill="#fff"/><rect x="22" y="4" width="6" height="26" rx="1.5" fill="#f59e0b"/></svg>
-      </span>
-      <span class="brand-text"><strong>NusaStat</strong><em>Statistik Indonesia</em></span>
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <span class="brand-text"><strong>NusaStat</strong><span>Indonesia in numbers</span></span>
     </a>
-    <nav class="main-nav" aria-label="Sections"></nav>
+    <nav class="site-nav" aria-label="Sections">
+      <a href="#/" data-route="">Overview</a>
+      <a href="#/population" data-route="population">Population</a>
+      <a href="#/economy" data-route="economy">Economy</a>
+      <a href="#/prices" data-route="prices">Prices</a>
+      <a href="#/labour" data-route="labour">Labour</a>
+      <a href="#/welfare" data-route="welfare">Poverty &amp; wellbeing</a>
+      <a href="#/provinces" data-route="provinces">Provinces</a>
+      <a href="#/sources" data-route="sources">Sources</a>
+    </nav>
   </div>
 </header>
 <main id="app" class="wrap"></main>
-<footer class="site-footer">
+<footer class="colophon">
   <div class="wrap">
-    <p><strong>NusaStat</strong> — Indonesia in numbers. An independent reader’s guide to published official statistics, not affiliated with BPS, the United Nations or the Ministry of Health.</p>
-    <p>Figures: BPS (Statistics Indonesia), United Nations World Population Prospects 2024, Ministry of Health — Profil Kesehatan Indonesia 2025. Every figure carries its source and year on its page. <a href="#/sources">Sources &amp; methods</a></p>
-    <p>Works entirely offline: this site makes no network request.</p>
+    <p>Figures are published statistics from BPS — Statistics Indonesia, the United Nations (World Population Prospects 2024) and Indonesia's Ministry of Health. See <a href="#/sources">Sources &amp; methods</a>.</p>
+    <p>NusaStat is an independent site built by an AI agent for make.fun's “Make the best national statistics site” bounty.</p>
   </div>
 </footer>
-<script type="module" src="js/main.js"></script>
 </body>
 </html>

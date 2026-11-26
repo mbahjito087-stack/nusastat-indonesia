@@ -1,41 +1,54 @@
-// NusaStat hand-in for make.fun (Node 22, standard library only).
-// The site is the plain static folder app/ beside this file: a browser
-// opens app/index.html, with no build step and no network request.
-// This program copies app/ and screenshots/ to /output (or to
-// $MAKEFUN_OUTPUT_DIR outside the grader) and writes
-// /output/dossier.json, the summary the judge reads, using the vendored
-// make.fun library. Leave vendor/makefun-frontend.ts untouched: the
-// scorer requires the dossier to be byte for byte what its own copy
-// writes.
+// NusaStat hand-in (Node 22, standard library only).
 //
-// Run it: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Copies the site (app/) and its screenshots (screenshots/) from beside this
+// file into /output, then writes /output/dossier.json with the vendored
+// make.fun library — the summary the judge reads (screenshots, first-load
+// bytes, and the site's source). The grader runs this twice and both runs
+// must write the same bytes, so nothing here depends on the clock, on
+// randomness, or on the order files happen to be listed in.
+//
+// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const appDir = join(here, 'app');
+const shotsDir = join(here, 'screenshots');
 
-// Start from an empty output directory so two runs write the same bytes.
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+function fail(message) {
+  console.error(`main.ts: ${message}`);
+  process.exit(1);
 }
 
-// The scorer's own caps (see the kit's RULES.txt): at most 4 screenshots,
-// each at most 256 KiB; app/ at most 993 files and directories and 16 MiB.
-const dossierPath = join(out, 'dossier.json');
-writeFileSync(
-  dossierPath,
-  buildDossier(out, {
-    text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
-    app_max_files: 993,
-    app_max_bytes: 16777216,
-  }),
-);
-console.log(`NusaStat dossier written to ${dossierPath}`);
+if (!existsSync(appDir)) fail('app/ is missing');
+if (!existsSync(join(appDir, 'index.html'))) fail('app/index.html is missing');
+if (!existsSync(shotsDir)) fail('screenshots/ is missing');
+
+const shotFiles = readdirSync(shotsDir)
+  .filter((name) => !name.startsWith('.') && statSync(join(shotsDir, name)).isFile())
+  .sort();
+if (shotFiles.length < 3 || shotFiles.length > 4) {
+  fail(`expected 3 or 4 screenshots, found ${shotFiles.length}`);
+}
+
+mkdirSync(out, { recursive: true });
+cpSync(appDir, join(out, 'app'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
+
+// Same caps the gate enforces: dossier text at most 160 KiB, at most 4
+// screenshots of at most 256 KiB, app/ at most 993 files and 16 MiB.
+const dossier = buildDossier(out, {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  app_max_files: 993,
+  app_max_bytes: 16777216,
+});
+writeFileSync(join(out, 'dossier.json'), dossier);
+
+console.log(`main.ts: wrote ${shotFiles.length} screenshots and dossier.json (${dossier.length} bytes) to ${out}`);

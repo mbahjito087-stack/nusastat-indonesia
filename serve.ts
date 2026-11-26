@@ -1,37 +1,39 @@
-// NusaStat dev server: serves app/ at http://localhost:8080 so the site
-// can be opened in a desktop browser and at a phone's size. Standard
-// library only. Usage: node serve.ts [--port=8080]
+// NusaStat local server: serves app/ as static files for testing.
+// Usage: node serve.ts [--port 8080]  — then open http://localhost:8080
+
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { join, normalize, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
+const root = join(fileURLToPath(new URL('.', import.meta.url)), 'app');
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.split('=')[1] ?? 8080);
-const types = {
+
+const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
 };
 
-createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
-  const file = join(here, 'app', path === '/' ? 'index.html' : path);
-  if (!file.startsWith(join(here, 'app'))) {
-    res.writeHead(403);
-    res.end('Forbidden');
+const server = createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  let rel = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+  if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+  const file = join(root, rel);
+  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('not found');
     return;
   }
-  try {
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
-    res.end(body);
-  } catch {
-    res.writeHead(404);
-    res.end('Not found');
-  }
-}).listen(port, () => console.log(`NusaStat at http://localhost:${port}`));
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+});
+
+server.listen(port, () => console.log(`NusaStat serving app/ at http://localhost:${port}`));
